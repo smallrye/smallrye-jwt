@@ -44,7 +44,7 @@
     <version.mokito>5.25.0</version.mokito>
     <version.bouncycastle>1.87</version.bouncycastle>
     <version.smallrye.testing>2.5.1</version.smallrye.testing>
-    <version.smallrye.config>4.2.2</version.smallrye.config>
+    <version.smallrye.config>4.3.0</version.smallrye.config>
     <version.parsson>1.1.9</version.parsson>
   </properties>
 
