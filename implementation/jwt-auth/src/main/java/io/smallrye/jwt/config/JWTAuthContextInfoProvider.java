@@ -17,7 +17,6 @@
 package io.smallrye.jwt.config;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.security.KeyStore;
 import java.security.PrivateKey;
 import java.security.PublicKey;
@@ -40,7 +39,9 @@ import io.smallrye.jwt.KeyProvider;
 import io.smallrye.jwt.SmallryeJwtUtils;
 import io.smallrye.jwt.algorithm.KeyEncryptionAlgorithm;
 import io.smallrye.jwt.algorithm.SignatureAlgorithm;
+import io.smallrye.jwt.auth.UnresolvableKeyException;
 import io.smallrye.jwt.auth.principal.JWTAuthContextInfo;
+import io.smallrye.jwt.auth.principal.KeyResolverFactory;
 import io.smallrye.jwt.util.KeyUtils;
 import io.smallrye.jwt.util.ResourceUtils;
 
@@ -668,7 +669,8 @@ public class JWTAuthContextInfoProvider {
     private Optional<String> keyStoreDecryptKeyPassword = Optional.empty();
 
     /**
-     * Obtain remote keys on startup.
+     * Build the HTTP(S) key resolver when the context is created rather than on the first token, failing fast if
+     * the remote JWK set can not be fetched. Defaults to {@code false}.
      */
     @ConfigProperty(name = "smallrye.jwt.resolve-remote-keys-at-startup", defaultValue = "false")
     private boolean fetchRemoteKeysOnStartup = false;
@@ -702,24 +704,8 @@ public class JWTAuthContextInfoProvider {
         } else if (verificationKeyLocationSet) {
             String resolvedVerifyKeyLocationTrimmed = resolvedVerifyKeyLocation.trim();
             if (resolvedVerifyKeyLocationTrimmed.startsWith("http")) {
-                if (fetchRemoteKeysOnStartup) {
-                    try {
-                        InputStream is = ResourceUtils.getResourceStream(resolvedVerifyKeyLocationTrimmed);
-                        if (is != null) {
-                            try (InputStream keyStream = is) {
-                                String KeyContent = new String(ResourceUtils.readBytes(keyStream));
-                                contextInfo.setPublicKeyContent(KeyContent);
-                            }
-                            if (contextInfo.getPublicKeyContent() == null) {
-                                throw ConfigMessages.msg.invalidPublicKeyLocation();
-                            }
-                        }
-                    } catch (Exception ex) {
-                        throw ConfigMessages.msg.readingPublicKeyLocationFailed(ex);
-                    }
-                } else {
-                    contextInfo.setPublicKeyLocation(resolvedVerifyKeyLocationTrimmed);
-                }
+                // Keep the location so the key is resolved via a refreshing, TLS-aware remote JWK set.
+                contextInfo.setPublicKeyLocation(resolvedVerifyKeyLocationTrimmed);
             } else {
                 if (isPublicKeyInKeystore()) {
                     try {
@@ -761,24 +747,8 @@ public class JWTAuthContextInfoProvider {
         } else if (!NONE.equals(theDecryptionKeyLocation)) {
             String decryptionKeyLocationTrimmed = theDecryptionKeyLocation.trim();
             if (decryptionKeyLocationTrimmed.startsWith("http")) {
-                if (fetchRemoteKeysOnStartup) {
-                    try {
-                        InputStream is = ResourceUtils.getResourceStream(decryptionKeyLocationTrimmed);
-                        if (is != null) {
-                            try (InputStream keyStream = is) {
-                                String KeyContent = new String(ResourceUtils.readBytes(keyStream));
-                                contextInfo.setDecryptionKeyContent(KeyContent);
-                            }
-                            if (contextInfo.getDecryptionKeyContent() == null) {
-                                throw ConfigMessages.msg.invalidDecryptKeyLocation();
-                            }
-                        }
-                    } catch (Exception ex) {
-                        throw ConfigMessages.msg.readingDecryptKeyLocationFailed(ex);
-                    }
-                } else {
-                    contextInfo.setDecryptionKeyLocation(decryptionKeyLocationTrimmed);
-                }
+                // Keep the location so the key is resolved via a refreshing, TLS-aware remote JWK set.
+                contextInfo.setDecryptionKeyLocation(decryptionKeyLocationTrimmed);
             } else {
                 if (isPrivateKeyInKeystore()) {
                     try {
@@ -888,7 +858,28 @@ public class JWTAuthContextInfoProvider {
         contextInfo.setRequiredClaims(requiredClaims.orElse(null));
         contextInfo.setRelaxVerificationKeyValidation(relaxVerificationKeyValidation);
         contextInfo.setVerifyCertificateThumbprint(verifyCertificateThumbprint);
+        if (fetchRemoteKeysOnStartup) {
+            resolveRemoteKeysEarly(contextInfo);
+        }
         return Optional.of(contextInfo);
+    }
+
+    // Build the HTTP(S) key resolver(s) now and store them on the context for the parser to reuse.
+    private void resolveRemoteKeysEarly(JWTAuthContextInfo contextInfo) {
+        if (contextInfo.getPublicKeyLocation() != null) {
+            try {
+                contextInfo.setVerificationKeyResolver(KeyResolverFactory.createVerificationKeyResolver(contextInfo));
+            } catch (UnresolvableKeyException ex) {
+                throw ConfigMessages.msg.readingPublicKeyLocationFailed(ex);
+            }
+        }
+        if (contextInfo.getDecryptionKeyLocation() != null) {
+            try {
+                contextInfo.setDecryptionKeyResolver(KeyResolverFactory.createDecryptionKeyResolver(contextInfo));
+            } catch (UnresolvableKeyException ex) {
+                throw ConfigMessages.msg.readingDecryptKeyLocationFailed(ex);
+            }
+        }
     }
 
     private void checkKeyFormat(Set<SignatureAlgorithm> resolvedAlgorithm) {

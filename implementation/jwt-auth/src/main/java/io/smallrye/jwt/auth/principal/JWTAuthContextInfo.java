@@ -30,6 +30,8 @@ import io.smallrye.jwt.KeyFormat;
 import io.smallrye.jwt.KeyProvider;
 import io.smallrye.jwt.algorithm.KeyEncryptionAlgorithm;
 import io.smallrye.jwt.algorithm.SignatureAlgorithm;
+import io.smallrye.jwt.auth.DecryptionKeyResolver;
+import io.smallrye.jwt.auth.VerificationKeyResolver;
 
 /**
  * The public key and expected issuer needed to validate a token.
@@ -81,6 +83,8 @@ public class JWTAuthContextInfo {
     private int httpProxyPort;
     private int keyCacheSize = 100;
     private int keyCacheTimeToLive = 10;
+    private VerificationKeyResolver verificationKeyResolver;
+    private DecryptionKeyResolver decryptionKeyResolver;
 
     public JWTAuthContextInfo() {
     }
@@ -151,6 +155,8 @@ public class JWTAuthContextInfo {
         this.tlsTrustAll = orig.isTlsTrustAll();
         this.httpProxyHost = orig.getHttpProxyHost();
         this.httpProxyPort = orig.getHttpProxyPort();
+        this.verificationKeyResolver = orig.getVerificationKeyResolver();
+        this.decryptionKeyResolver = orig.getDecryptionKeyResolver();
     }
 
     @Deprecated
@@ -574,5 +580,27 @@ public class JWTAuthContextInfo {
 
     public void setKeyCacheSize(int keyCacheSize) {
         this.keyCacheSize = keyCacheSize;
+    }
+
+    /**
+     * The pre-built verification key resolver, or {@code null} to build it lazily on the first token.
+     */
+    public VerificationKeyResolver getVerificationKeyResolver() {
+        return verificationKeyResolver;
+    }
+
+    public void setVerificationKeyResolver(VerificationKeyResolver verificationKeyResolver) {
+        this.verificationKeyResolver = verificationKeyResolver;
+    }
+
+    /**
+     * The pre-built decryption key resolver, or {@code null} to build it lazily on the first token.
+     */
+    public DecryptionKeyResolver getDecryptionKeyResolver() {
+        return decryptionKeyResolver;
+    }
+
+    public void setDecryptionKeyResolver(DecryptionKeyResolver decryptionKeyResolver) {
+        this.decryptionKeyResolver = decryptionKeyResolver;
     }
 }
