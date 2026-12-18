@@ -26,7 +26,6 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import io.smallrye.jwe.JsonWebEncryption;
 import io.smallrye.jwe.JweDecrypter;
 import io.smallrye.jwe.JweException;
-import io.smallrye.jwt.KeyProvider;
 import io.smallrye.jwt.auth.DecryptionKeyResolver;
 import io.smallrye.jwt.auth.InvalidJWTException;
 import io.smallrye.jwt.auth.JwtContext;
@@ -281,13 +280,9 @@ public class DefaultJWTTokenParser {
         if (keyResolver == null) {
             synchronized (this) {
                 if (keyResolver == null) {
-                    if (KeyProvider.AWS_ALB == authContextInfo.getKeyProvider()) {
-                        keyResolver = new AwsAlbKeyResolver(authContextInfo);
-                    } else if (authContextInfo.isVerifyCertificateThumbprint()) {
-                        keyResolver = new X509KeyLocationResolver(authContextInfo);
-                    } else {
-                        keyResolver = new KeyLocationResolver(authContextInfo);
-                    }
+                    VerificationKeyResolver resolver = authContextInfo.getVerificationKeyResolver();
+                    keyResolver = resolver != null ? resolver
+                            : KeyResolverFactory.createVerificationKeyResolver(authContextInfo);
                 }
             }
         }
@@ -299,7 +294,9 @@ public class DefaultJWTTokenParser {
         if (decryptionKeyResolver == null) {
             synchronized (this) {
                 if (decryptionKeyResolver == null) {
-                    decryptionKeyResolver = new DecryptionKeyLocationResolver(authContextInfo);
+                    DecryptionKeyResolver resolver = authContextInfo.getDecryptionKeyResolver();
+                    decryptionKeyResolver = resolver != null ? resolver
+                            : KeyResolverFactory.createDecryptionKeyResolver(authContextInfo);
                 }
             }
         }
