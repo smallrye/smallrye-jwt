@@ -35,6 +35,7 @@ import java.security.Provider;
 import java.security.PublicKey;
 import java.security.SecureRandom;
 import java.security.Security;
+import java.security.Signature;
 import java.security.cert.CertificateEncodingException;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
@@ -69,6 +70,9 @@ public final class KeyUtils {
 
     private static final String RSA = "RSA";
     private static final String EC = "EC";
+    private static final String ML_DSA = "ML-DSA";
+    private static final List<SignatureAlgorithm> ML_DSA_ALGORITHMS = List.of(SignatureAlgorithm.ML_DSA_44,
+            SignatureAlgorithm.ML_DSA_65, SignatureAlgorithm.ML_DSA_87);
 
     private KeyUtils() {
     }
@@ -110,6 +114,47 @@ public final class KeyUtils {
         }
     }
 
+    /**
+     * Check if a key is an ML-DSA key.
+     *
+     * @param key the key
+     * @return true if the key is an ML-DSA key
+     */
+    public static boolean isMLDSAKey(Key key) {
+        // The JDK keys do not name the parameter set while the BouncyCastle keys do
+        return key != null && (ML_DSA.equalsIgnoreCase(key.getAlgorithm())
+                || ML_DSA_ALGORITHMS.stream().anyMatch(a -> a.getAlgorithm().equalsIgnoreCase(key.getAlgorithm())));
+    }
+
+    /**
+     * Get the only signature algorithm which an ML-DSA key can be used with, it is determined by the key parameter set.
+     *
+     * @param key the public or private key
+     * @return the signature algorithm or null if the key is not an ML-DSA key
+     * @throws GeneralSecurityException if ML-DSA is not available or the key can not be used
+     */
+    public static SignatureAlgorithm getMLDSAAlgorithm(Key key) throws GeneralSecurityException {
+        if (!isMLDSAKey(key)) {
+            return null;
+        }
+        // The key is only accepted by the signature algorithm which matches its parameter set
+        InvalidKeyException invalidKeyException = null;
+        for (SignatureAlgorithm algorithm : ML_DSA_ALGORITHMS) {
+            Signature signature = Signature.getInstance(algorithm.getAlgorithm());
+            try {
+                if (key instanceof PrivateKey) {
+                    signature.initSign((PrivateKey) key);
+                } else {
+                    signature.initVerify((PublicKey) key);
+                }
+                return algorithm;
+            } catch (InvalidKeyException e) {
+                invalidKeyException = e;
+            }
+        }
+        throw invalidKeyException;
+    }
+
     public static PrivateKey readPrivateKey(String pemResName) throws IOException, GeneralSecurityException {
         return readPrivateKey(pemResName, SignatureAlgorithm.RS256);
     }
@@ -117,9 +162,7 @@ public final class KeyUtils {
     public static PrivateKey readPrivateKey(String pemResName, SignatureAlgorithm algo)
             throws IOException, GeneralSecurityException {
         InputStream contentIS = ResourceUtils.getAsClasspathResource(pemResName);
-        byte[] tmp = new byte[4096];
-        int length = contentIS.read(tmp);
-        return decodePrivateKey(new String(tmp, 0, length), algo);
+        return decodePrivateKey(new String(contentIS.readAllBytes(), StandardCharsets.UTF_8), algo);
     }
 
     public static PrivateKey readDecryptionPrivateKey(String pemResName) throws IOException, GeneralSecurityException {
@@ -358,7 +401,7 @@ public final class KeyUtils {
         if (algo.name().startsWith("ES")) {
             return EC;
         }
-        if (algo == SignatureAlgorithm.EDDSA) {
+        if (algo == SignatureAlgorithm.EDDSA || ML_DSA_ALGORITHMS.contains(algo)) {
             return algo.getAlgorithm();
         }
         throw JWTUtilMessages.msg.unsupportedAlgorithm(algo.name());

@@ -16,6 +16,7 @@
  */
 package io.smallrye.jwt.auth.principal;
 
+import java.security.GeneralSecurityException;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.interfaces.ECPrivateKey;
@@ -121,6 +122,12 @@ public class DefaultJWTParser implements JWTParser {
             setSignatureAlgorithmIfNeeded(newAuthContextInfo, "ES", SignatureAlgorithm.ES256);
         } else if (key instanceof EdECPublicKey) {
             setSignatureAlgorithmIfNeeded(newAuthContextInfo, "EdDSA", SignatureAlgorithm.EDDSA);
+        } else if (KeyUtils.isMLDSAKey(key)) {
+            try {
+                setSignatureAlgorithmIfNeeded(newAuthContextInfo, "ML-DSA", KeyUtils.getMLDSAAlgorithm(key));
+            } catch (GeneralSecurityException e) {
+                throw PrincipalMessages.msg.failedToVerifyToken(e);
+            }
         } else {
             setSignatureAlgorithmIfNeeded(newAuthContextInfo, "RS", SignatureAlgorithm.RS256);
         }

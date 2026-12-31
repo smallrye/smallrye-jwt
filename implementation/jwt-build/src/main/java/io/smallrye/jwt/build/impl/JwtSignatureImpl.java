@@ -1,6 +1,7 @@
 package io.smallrye.jwt.build.impl;
 
 import java.io.InputStream;
+import java.security.GeneralSecurityException;
 import java.security.Key;
 import java.security.PrivateKey;
 import java.security.interfaces.ECPrivateKey;
@@ -228,6 +229,16 @@ class JwtSignatureImpl implements JwtSignature {
             if (alg == null) {
                 return SignatureAlgorithm.HS256;
             } else if (alg.startsWith("HS")) {
+                return toSignatureAlgorithm(alg);
+            }
+        } else if (signingKey instanceof PrivateKey && KeyUtils.isMLDSAKey(signingKey)) {
+            if (alg == null) {
+                try {
+                    return KeyUtils.getMLDSAAlgorithm(signingKey);
+                } catch (GeneralSecurityException ex) {
+                    throw ImplMessages.msg.unsupportedSignatureAlgorithm(signingKey.getAlgorithm(), ex);
+                }
+            } else if (alg.startsWith("ML-DSA")) {
                 return toSignatureAlgorithm(alg);
             }
         } else if (signingKey instanceof PrivateKey) {

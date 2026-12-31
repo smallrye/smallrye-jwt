@@ -28,7 +28,9 @@ import com.nimbusds.jose.crypto.opts.AllowWeakRSAKey;
 import com.nimbusds.jose.jwk.Curve;
 
 import io.smallrye.jwt.algorithm.EdDSASigner;
+import io.smallrye.jwt.algorithm.MLDSASigner;
 import io.smallrye.jwt.algorithm.SignatureAlgorithm;
+import io.smallrye.jwt.util.KeyUtils;
 
 /**
  * Signs a string as a JSON Web Signature compact sequence.
@@ -50,7 +52,7 @@ public class JwsSigner {
     /**
      * Create a builder of a signer which will use the given signing key.
      *
-     * @param key the RSA, EC or EdDSA private key or the secret key
+     * @param key the RSA, EC, EdDSA or ML-DSA private key or the secret key
      * @return the builder
      */
     public static Builder builder(Key key) {
@@ -96,6 +98,8 @@ public class JwsSigner {
         } else if (key instanceof EdECPrivateKey || (key instanceof PrivateKey && isEdDsaAlgorithm(key.getAlgorithm()))) {
             // Opaque EdDSA private keys, for example, PKCS#11 keys, do not implement EdECPrivateKey
             return new EdDSASigner((PrivateKey) key);
+        } else if (key instanceof PrivateKey && KeyUtils.isMLDSAKey(key)) {
+            return new MLDSASigner((PrivateKey) key);
         }
         throw new JOSEException("Unsupported key type for signing: " + key.getClass().getName());
     }

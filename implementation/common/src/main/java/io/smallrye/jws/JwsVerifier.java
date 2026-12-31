@@ -21,6 +21,7 @@ import com.nimbusds.jose.crypto.RSASSAVerifier;
 import com.nimbusds.jwt.SignedJWT;
 
 import io.smallrye.jwt.algorithm.EdDSAVerifier;
+import io.smallrye.jwt.algorithm.MLDSAVerifier;
 import io.smallrye.jwt.algorithm.SignatureAlgorithm;
 import io.smallrye.jwt.util.KeyUtils;
 
@@ -42,7 +43,7 @@ public class JwsVerifier {
     /**
      * Create a builder of a verifier which will use the given verification key.
      *
-     * @param key the RSA, EC or EdDSA public key or the secret key
+     * @param key the RSA, EC, EdDSA or ML-DSA public key or the secret key
      * @return the builder
      */
     public static Builder builder(Key key) {
@@ -98,6 +99,8 @@ public class JwsVerifier {
             verifier = new MACVerifier((SecretKey) key);
         } else if (key instanceof EdECPublicKey) {
             verifier = new EdDSAVerifier((PublicKey) key);
+        } else if (key instanceof PublicKey && KeyUtils.isMLDSAKey(key)) {
+            verifier = new MLDSAVerifier((PublicKey) key);
         } else {
             throw new JOSEException("Unsupported key type for verification: " + key.getClass().getName());
         }
