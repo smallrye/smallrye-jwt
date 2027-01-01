@@ -8,7 +8,7 @@ include::_attributes.adoc[]
 |Property Name|Default|Description
 |mp.jwt.verify.publickey|none|Public Key supplied as a string, parsed from it in the order defined in section <<Supported Public Key Formats>>.
 |mp.jwt.verify.publickey.location|none|Config property allows for an external or internal location of Public Key to be specified.
-|mp.jwt.verify.publickey.algorithm|`RS256`|Signature algorithm. Set it to `ES256` to support the Elliptic Curve signature algorithm.
+|mp.jwt.verify.publickey.algorithm|`RS256`|Signature algorithm. Set it to `ES256` to support the Elliptic Curve signature algorithm. Set it to `ML-DSA-44`, `ML-DSA-65` or `ML-DSA-87` to support the post-quantum ML-DSA signature algorithm, it requires Java 24 or later or a security provider which supports ML-DSA, such as BouncyCastle. ML-DSA public keys can not be loaded from JSON Web Keys.
 |mp.jwt.decrypt.key.location|none|Config property allows for an external or internal location of Private Decryption Key to be specified.
 |mp.jwt.decrypt.key.algorithm|RSA-OAEP, RSA-OAEP-256|Decryption algorithm, both `RSA-OAEP` and `RSA-OAEP-256` will be supported by default. Set it to `RSA-OAEP-256` to support `RSA-OAEP` with `SHA-256` only.
 |mp.jwt.verify.issuer|none|Expected value of the JWT `iss` (issuer) claim.
